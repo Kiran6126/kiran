@@ -7,12 +7,12 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'sw
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'Kiran P. — Java Backend & Full-Stack Developer',
-  description: 'Kiran P. is a Computer Science undergraduate building scalable backend systems and designing meaningful digital experiences.',
+  title: 'Kiran P. — Java Backend Developer',
+  description: 'Computer Science and Engineering undergraduate focused on Java backend development, Spring Boot, and evidence-based project work.',
   generator: 'Next.js',
   openGraph: {
-    title: 'Kiran P. — Building scalable backends. Designing meaningful experiences.',
-    description: 'Java backend development, full-stack applications, and thoughtful product design.',
+    title: 'Kiran P. — Java Backend Developer',
+    description: 'Java and Spring Boot projects, technical skills, design practice, and contact details.',
     type: 'website',
   },
   icons: {
