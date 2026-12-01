@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowDown, ArrowDownRight, ArrowRight, ArrowUpRight, AtSign, Code2, Download, ExternalLink, Layers3, Menu, Palette, Quote, X } from "lucide-react";
@@ -46,15 +46,123 @@ function Header() {
 }
 
 function CursorGlow() {
-  const [position, setPosition] = useState({ x: -100, y: -100 });
-  const [active, setActive] = useState(false);
+  const cursorRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<HTMLSpanElement>(null);
+  const ringRef = useRef<HTMLSpanElement>(null);
+  const spotlightRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    if (window.matchMedia("(pointer: coarse), (prefers-reduced-motion: reduce)").matches) return;
-    const move = (event: MouseEvent) => { setPosition({ x: event.clientX, y: event.clientY }); setActive(!!(event.target as HTMLElement).closest("a, button, .project-card, .certificate-card")); };
-    window.addEventListener("mousemove", move, { passive: true });
-    return () => window.removeEventListener("mousemove", move);
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    if (!pointerQuery.matches) return;
+
+    const cursor = cursorRef.current;
+    const dot = dotRef.current;
+    const ring = ringRef.current;
+    const spotlight = spotlightRef.current;
+    if (!cursor || !dot || !ring || !spotlight) return;
+
+    document.body.classList.add("has-custom-cursor");
+    cursor.dataset.visible = "false";
+    cursor.dataset.active = "false";
+    spotlight.style.opacity = "0";
+    let targetX = -100;
+    let targetY = -100;
+    let ringX = targetX;
+    let ringY = targetY;
+    let frame = 0;
+    let activeMagnet: HTMLElement | null = null;
+    let activeCard: HTMLElement | null = null;
+
+    const resetMagnet = (element: HTMLElement | null) => {
+      if (!element) return;
+      element.removeAttribute("data-magnetic-active");
+      element.style.removeProperty("--magnet-x");
+      element.style.removeProperty("--magnet-y");
+    };
+
+    const resetCard = (element: HTMLElement | null) => {
+      if (!element) return;
+      element.style.removeProperty("--pointer-x");
+      element.style.removeProperty("--pointer-y");
+      element.style.removeProperty("--tilt-x");
+      element.style.removeProperty("--tilt-y");
+    };
+
+    const render = () => {
+      ringX += (targetX - ringX) * 0.18;
+      ringY += (targetY - ringY) * 0.18;
+      dot.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
+      ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
+      spotlight.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
+      if (Math.abs(targetX - ringX) > 0.2 || Math.abs(targetY - ringY) > 0.2) {
+        frame = window.requestAnimationFrame(render);
+      } else {
+        frame = 0;
+      }
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      targetX = event.clientX;
+      targetY = event.clientY;
+      cursor.dataset.visible = "true";
+      spotlight.style.opacity = "1";
+      if (!frame) frame = window.requestAnimationFrame(render);
+
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      cursor.dataset.active = String(!!target.closest("a, button, [role='button']"));
+
+      const magnet = target.closest(".button, .header-cta, .project-open, .cert-view, .certificate-preview, .menu-toggle") as HTMLElement | null;
+      if (magnet !== activeMagnet) {
+        resetMagnet(activeMagnet);
+        activeMagnet = magnet;
+      }
+      if (magnet) {
+        const bounds = magnet.getBoundingClientRect();
+        magnet.dataset.magneticActive = "true";
+        magnet.style.setProperty("--magnet-x", `${(event.clientX - bounds.left - bounds.width / 2) * 0.12}px`);
+        magnet.style.setProperty("--magnet-y", `${(event.clientY - bounds.top - bounds.height / 2) * 0.12}px`);
+      }
+
+      const card = target.closest(".project-card") as HTMLElement | null;
+      if (card !== activeCard) {
+        resetCard(activeCard);
+        activeCard = card;
+      }
+      if (card) {
+        const bounds = card.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width;
+        const y = (event.clientY - bounds.top) / bounds.height;
+        card.style.setProperty("--pointer-x", `${x * 100}%`);
+        card.style.setProperty("--pointer-y", `${y * 100}%`);
+        card.style.setProperty("--tilt-x", `${(0.5 - y) * 3}deg`);
+        card.style.setProperty("--tilt-y", `${(x - 0.5) * 3}deg`);
+      }
+    };
+
+    const onPointerLeave = () => {
+      cursor.dataset.visible = "false";
+      cursor.dataset.active = "false";
+      spotlight.style.opacity = "0";
+      resetMagnet(activeMagnet);
+      resetCard(activeCard);
+      activeMagnet = null;
+      activeCard = null;
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerleave", onPointerLeave);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerleave", onPointerLeave);
+      if (frame) window.cancelAnimationFrame(frame);
+      resetMagnet(activeMagnet);
+      resetCard(activeCard);
+      document.body.classList.remove("has-custom-cursor");
+    };
   }, []);
-  return <div className={`cursor-glow ${active ? "is-active" : ""}`} style={{ left: position.x, top: position.y }} aria-hidden="true"><span /></div>;
+
+  return <><div className="cursor-spotlight" ref={spotlightRef} aria-hidden="true" /><div className="cursor-glow" ref={cursorRef} aria-hidden="true"><span className="cursor-ring" ref={ringRef} /><span className="cursor-dot" ref={dotRef} /></div></>;
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
