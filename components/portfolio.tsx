@@ -70,6 +70,7 @@ function CursorGlow() {
     let ringX = targetX;
     let ringY = targetY;
     let frame = 0;
+    let previousFrameTime = 0;
     let activeMagnet: HTMLElement | null = null;
     let activeCard: HTMLElement | null = null;
 
@@ -88,9 +89,12 @@ function CursorGlow() {
       element.style.removeProperty("--tilt-y");
     };
 
-    const render = () => {
-      ringX += (targetX - ringX) * 0.18;
-      ringY += (targetY - ringY) * 0.18;
+    const render = (time: number) => {
+      const delta = previousFrameTime ? Math.min(time - previousFrameTime, 32) : 16.67;
+      previousFrameTime = time;
+      const easing = 1 - Math.pow(0.78, delta / 16.67);
+      ringX += (targetX - ringX) * easing;
+      ringY += (targetY - ringY) * easing;
       dot.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
       ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
       spotlight.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
